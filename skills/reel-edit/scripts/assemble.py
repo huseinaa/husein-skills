@@ -196,7 +196,8 @@ for f in takes:
             print(f"phone-mic tone match on {name} {t0:.2f}-{t1:.2f}")
         real = float(probe(out, "format=duration"))
         table.append({"take": name if len(spans) == 1 else f"{name} #{i + 1}", "start": round(at, 2), "end": round(at + real, 2), "from": round(t0, 2), "to": round(t1, 2)})
-        listing.append(f"file '{out.replace(os.sep, '/')}'")
+        quoted = out.replace(os.sep, '/').replace("'", "'\\''")   # ffmpeg concat lists: a ' in a name is '\''
+        listing.append(f"file '{quoted}'")
         at += real
 
 lst = os.path.join(workdir, "takes.txt")

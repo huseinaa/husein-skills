@@ -41,7 +41,15 @@ for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
     d = work / "_chunks" / str(i)
     d.mkdir(parents=True, exist_ok=True)
     seg = d / "master.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-i", m.VIDEO, "-t", f"{b - a:.3f}",
+    # cut by frame, not by input seek: -ss before -i started each piece one frame late and one frame short,
+    # so every chunk lost frames and the joined reel ended early (3 Dec 2026)
+    fa, fb = round(a * 30), round(b * 30)
+    last_piece = i == len(bounds) - 2
+    vtrim = f"trim=start_frame={fa}" + ("" if last_piece else f":end_frame={fb}")
+    atrim = f"atrim=start={fa / 30:.6f}" + ("" if last_piece else f":end={fb / 30:.6f}")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", m.VIDEO, "-filter_complex",
+                    f"[0:v]{vtrim},setpts=PTS-STARTPTS[v];[0:a]{atrim},asetpts=PTS-STARTPTS[a]",
+                    "-map", "[v]", "-map", "[a]",
                     "-c:v", "libx264", "-crf", "12", "-preset", "fast", "-c:a", "aac", "-b:a", "320k", str(seg)], check=True)
     last = i == len(bounds) - 2
     out = d / "part.mp4"
@@ -61,6 +69,10 @@ if _before and (not CAPTIONS or CAPTIONS[0][0] > 0.05):
 ZOOM = [(max(s, A) - A, min(e, B) - A, k) for s, e, k in getattr(_m, "ZOOM", []) if s < B and e > A]
 PUNCH = [(max(s, A) - A, min(e, B) - A) for s, e in getattr(_m, "PUNCH", []) if s < B and e > A]
 SFX = [(t - A, n) for t, n in getattr(_m, "SFX", []) if A <= t < B]
+if getattr(_m, "FACE_CARD", None) is not None:                 # explicit face windows move with the chunk too
+    _w = lambda w: dict(w) if isinstance(w, dict) else {{"window": tuple(w)}}
+    FACE_CARD = [dict(_w(w), window=(max(_w(w)["window"][0], A) - A, min(_w(w)["window"][1], B) - A))
+                 for w in _m.FACE_CARD if _w(w)["window"][0] < B - 0.01 and _w(w)["window"][1] > A + 0.01]
 YOUTUBE_END = None
 ''', encoding="utf-8")
     subprocess.run([sys.executable, str(S / "render.py"), str(d)], check=True, env=env)

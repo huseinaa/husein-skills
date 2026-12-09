@@ -457,7 +457,9 @@ instructions to update the skill apply immediately; the repeat rule only concern
 - Needs ffmpeg, Python with `faster-whisper playwright pillow numpy`, Microsoft Edge or Google Chrome
   (set `"browser"` in the brand), and the Whisper **small** model in `~/.cache/faster-whisper-small`.
   `yt-dlp` is optional, only for downloading reference reels from links.
-- Rendering pulls fonts from Google Fonts, so it needs internet.
+- Rendering pulls fonts from Google Fonts, so it needs internet the first time. Fonts and icons are then kept in
+  `~/.cache/reel-edit/web/` and served from there, and a graphic is never rendered with a fallback font (a slow
+  network used to give wider text and empty icon tiles with no error).
 - Personal files live in `local/` (brand, workflow, learned style, downloaded references, `sfx/`) and
   next to it in `deltas.md`, `history/` and `assets/sfx/`. All of them are git-ignored.
 - Icons and logos load from jsDelivr (lucide-static, simple-icons) at render time, like the fonts.

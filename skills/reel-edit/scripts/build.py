@@ -92,7 +92,9 @@ blur_vis = [i for i, (v, s, e, k) in enumerate(vis) if options_of(p.visuals[v]).
 cut_vis = [i for i, (v, s, e, k) in enumerate(vis) if options_of(p.visuals[v]).get("cutout")]
 copies = ([f"srcp{j}" for j in range(len(p.face_pip) + len(p.face_card))]
           + [f"srcb{i}" for i in blur_vis] + [f"srcc{i}" for i in cut_vis])
-f = [f"[0:v]setpts=PTS-STARTPTS,hqdn3d=1.5:1.5:6:6,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30:start_time=0[src{0 if copies else str()}]"]
+# tpad + -frames:v: the source chain could end one frame short and every chunk of a chunked build lost
+# its last frame (13 frames on a 106 s reel, 3 Dec 2026: Open Recorder, which counts frames, cut the end)
+f = [f"[0:v]setpts=PTS-STARTPTS,hqdn3d=1.5:1.5:6:6,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30:start_time=0,tpad=stop_mode=clone:stop_duration=0.1[src{0 if copies else str()}]"]
 if copies:
     f.append(f"[src0]split={len(copies) + 1}[src]" + "".join(f"[{c}]" for c in copies))
 
@@ -534,6 +536,7 @@ def caption_y(t):
 
 
 # ---- captions on top of everything
+placed = []   # where each caption sits, for Open Recorder text clips (or_project.caption_lane)
 for i, (_, s, e) in enumerate(p.captions):
     if e - s < 0.05:
         continue
@@ -547,6 +550,9 @@ for i, (_, s, e) in enumerate(p.captions):
     f.append(f"[{n}:v]fps=30,tpad=stop_mode=clone:stop_duration=2,{place(s)},format=rgba[c{n}]")  # a caption at 0 is on frame one
     f.append(f"[{last}][c{n}]overlay=x={x0}:y={cy - h // 2}:eof_action=pass:enable='gte(t,{frame_edge(s)})*lt(t,{frame_edge(e)})'[o{n}]")
     last, n = f"o{n}", n + 1
+    placed.append({"i": i, "text": p.captions[i][0], "start": s, "end": e, "cx": x0 + w // 2, "cy": cy, "h": h})
+json.dump({"canvas": [W, H], "captions": placed}, open(os.path.join(p.workdir, "captions.json"), "w", encoding="utf-8"),
+          indent=1, ensure_ascii=False)
 
 # ---- export: Instagram-native 1080x1920, one encode from the full-res composite
 f.append(f"[{last}]fps=30,scale=1080:1920:flags=lanczos,format=yuv420p[out]")   # fps: frame sequences can repeat a timestamp at the end
@@ -631,7 +637,7 @@ elif a.youtube:
     amap, audio = "[aout]", ["-c:a", "aac", "-b:a", "192k"]
 args += ["-filter_complex_script", script, "-map", "[out]", "-map", amap,
          "-c:v", "libx264", "-preset", "slow", "-crf", str(CRF), "-maxrate", "8M", "-bufsize", "16M",
-         "-profile:v", "high", "-x264-params", "aq-mode=3", "-r", "30", *audio, "-movflags", "+faststart", "-t", f"{p.dur}", OUT]
+         "-profile:v", "high", "-x264-params", "aq-mode=3", "-r", "30", *audio, "-movflags", "+faststart", "-t", f"{p.dur}", "-frames:v", str(round(p.dur * 30)), OUT]
 # ffmpeg 7 decodes every input ahead on its own thread. A long reel has 100+ full-frame image inputs,
 # and their read-ahead queues together ran out of memory (13 Nov 2026, Open Recorder Free Loom).
 # A small queue per input keeps memory flat; the inputs still arrive in time.

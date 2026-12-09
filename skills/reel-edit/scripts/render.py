@@ -10,7 +10,8 @@ from playwright.sync_api import sync_playwright
 from reel_edit.project import load, kind_of
 from reel_edit.components import CSS, caption_css, SAFE_W, FACE_BOX
 CARD_TEXT_W = FACE_BOX[2] - 60   # one-line captions inside the face square fit this width
-from reel_edit.brand import BROWSER
+from reel_edit.brand import BROWSER, LATIN, ARABIC
+from reel_edit.webcache import serve, fonts_ready, families_for
 
 OVERLAY_PAD = 110  # transparent room for the card shadow, or it clips into a square behind the corners
 
@@ -33,6 +34,17 @@ def wrap(text):
     return re.sub(r"\{([^}]+)\}", r'<span class="big">\1</span>', text)   # {word} = a big word (moving-caption style)
 
 
+def show(pg, html, families):
+    """Load a page and wait until its fonts are really in (from the disk cache, see webcache.py).
+    A fallback font renders wider text and silently breaks the layout, so it is retried, then refused."""
+    for _ in range(3):
+        pg.set_content(html, wait_until="networkidle")
+        pg.evaluate("document.fonts.ready")
+        if fonts_ready(pg, families):
+            return
+    raise SystemExit(f"fonts {families} did not load: not rendering with a fallback font")
+
+
 def page(body, extra=""):
     return f"<!doctype html><html><head><meta charset='utf-8'><style>{CSS}{extra}</style></head><body>{body}</body></html>"
 
@@ -44,6 +56,7 @@ with sync_playwright() as pw:
     # cannot reach the network (Google Fonts) on a machine
     b = pw.chromium.launch(channel=BROWSER, args=os.environ.get("REEL_EDIT_BROWSER_ARGS", "").split())
     pg = b.new_page(viewport={"width": 1440, "height": 2560})
+    serve(pg)   # fonts and icons from the disk cache: a slow network can no longer drop them
     n = 0
     for vid, value in p.visuals.items():
         if only and vid not in only:
@@ -54,8 +67,7 @@ with sync_playwright() as pw:
             continue
         html = value[0]
         pad = OVERLAY_PAD if kind == "overlay" else 0
-        pg.set_content(page(f'<div id="v" style="display:inline-block;padding:{pad}px">{html}</div>'), wait_until="networkidle")
-        pg.evaluate("document.fonts.ready")
+        show(pg, page(f'<div id="v" style="display:inline-block;padding:{pad}px">{html}</div>'), families_for(html, LATIN, ARABIC))
         el = pg.locator("#v")
         el.screenshot(path=os.path.join(p.png, f"v_{vid}.png"), omit_background=True)
         bb = el.bounding_box()
@@ -74,8 +86,8 @@ with sync_playwright() as pw:
             fc = next((c for c in p.face_card if c["window"][0] - 0.05 <= s < c["window"][1]), None)
             card = fc is not None and fc.get("cap", "in") == "in"   # a hard split or corner face keeps captions low
             cls = "cap in-card" if card else "cap"
-            pg.set_content(page(f'<div id="c" class="{cls}"{style}>{wrap(text)}</div>', caption_css(p.lang)), wait_until="networkidle")
-            pg.evaluate("document.fonts.ready")
+            show(pg, page(f'<div id="c" class="{cls}"{style}>{wrap(text)}</div>', caption_css(p.lang)),
+                 families_for(text, LATIN, ARABIC))
             el = pg.locator("#c")
             fit = min(SAFE_W, fc["box"][2] - 60) if card else SAFE_W
             text_w = pg.evaluate("() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('c')); return r.getBoundingClientRect().width; }")
@@ -85,6 +97,9 @@ with sync_playwright() as pw:
                 pg.evaluate(f"() => document.getElementById('c').style.fontSize = '{new:.1f}px'")
                 if new < size * 0.72:   # shrunk this far it reads small: the chunk has too many words
                     tall.append((i, text))
+            # the size it was drawn at, so Open Recorder text clips match the reel (or_project.caption_lane)
+            px = float(pg.evaluate("() => parseFloat(getComputedStyle(document.getElementById('c')).fontSize)"))
+            meta.setdefault("_captions", {})[str(i)] = {"size": round(px, 1)}
             el.screenshot(path=os.path.join(p.png, f"c_{i:03d}.png"), omit_background=True)
         if tall:
             print("WARNING captions too long for one line (split them, 3-4 words):", tall)

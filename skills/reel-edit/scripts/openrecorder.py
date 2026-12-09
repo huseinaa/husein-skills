@@ -20,6 +20,8 @@ def main():
     ap.add_argument("--prepare", action="store_true")
     ap.add_argument("--fresh", action="store_true", help="with --prepare: replace a project they already changed")
     ap.add_argument("--learn", action="store_true")
+    ap.add_argument("--into", metavar="PROJECT", help="put the reel into the user's own existing Open Recorder "
+                    "project (top lane, their lanes hidden) instead of making a new one")
     ap.add_argument("--pending", action="store_true")
     a = ap.parse_args()
     if a.pending:
@@ -29,6 +31,9 @@ def main():
             print(f"{work}\t{f}")
         if not items:
             print("nothing to learn: no new Open Recorder export")
+    elif a.work and a.into:
+        from reel_edit.or_project import into
+        into(a.work, a.into)
     elif a.work and a.prepare:
         from reel_edit.or_project import prepare
         prepare(a.work, a.fresh)
