@@ -24,6 +24,9 @@ skills/reel-edit/assets/sfx/*.wav
 skills/reel-edit/deltas.md
 skills/reel-edit/history/
 
+# reel-script: the user's edit log
+skills/reel-script/deltas.md
+
 # OS
 .DS_Store
 Thumbs.db

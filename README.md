@@ -12,6 +12,7 @@ They also work in other agents that read skills, like Codex and Cursor.
 | Skill | What it does |
 |---|---|
 | [**reel-edit**](skills/reel-edit/) | Turns the takes you filmed on your phone into a finished vertical reel: cuts, clean voice, word-synced captions, hook, graphics, B-roll and a cover. |
+| [**reel-script**](skills/reel-script/) | Turns a rough reel idea into a script you can film: three text and three spoken hooks, open loops that keep people watching, one call to action, and a 27-line check before it's saved. Starts from the one person watching, not a template. |
 | [**feature-testing**](skills/feature-testing/) | Checks a finished feature without you reading every line: writes missing tests, measures coverage, plants bugs on purpose to prove the tests catch them, fixes what fails. |
 | [**security-audit**](skills/security-audit/) | Reviews your web app against the 12 Security Checks, with source-linked findings, a scorecard, and prioritized fixes. |
 | [**youtube-editor**](skills/youtube-editor/) | The full YouTube editor as a skill: raw talking-head footage to a private YouTube draft, with the cut, Remotion visuals, voice cleanup, SFX, titles, thumbnails and upload. By my brother Hasan Aboul Hasan ([claude-youtube-editor](https://github.com/hassancs91/claude-youtube-editor)). |
