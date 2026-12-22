@@ -19,8 +19,12 @@ You give it a folder with the takes you filmed on your phone. It:
 3. **Writes captions from what you actually said.** It listens to the audio, not your script, and times every caption to your words.
 4. **Picks an edit style** from five (CLEAN, PUNCH, EXPLAINER, DEMO, OFFER) based on what you're saying.
 5. **Adds the visuals.** A text hook in a white pill, stationary 3-4-word captions, and real screenshots, screen recordings or explanatory graphics where they help. It mixes the layout by the size of what's shown: a small floating card over your face for a logo or a number, a split with your face in a vertical rectangle for something to read (on a light background, on your own footage blurred, or a hard edge-to-edge split), the screen first with your face small at the top left for a demo, a full-screen takeover for a big reveal, or you cut out and standing in front of a post you're explaining. Zooms are optional. It keeps all of it inside the area Instagram doesn't cover.
-6. **Makes the cover:** a frame of you smiling, your logo and the title.
-7. **Exports** a 1080x1920 video ready to post on Reels, Shorts or TikTok.
+6. **Animates every concrete beat.** When you say "3 steps", three numbered cards appear with the words blurred and the
+   important one lights up. A problem gets an empty "?" card that fills with the solution. Your time and money land
+   as cards, a pile of tools pops in and merges into one product, a plan checks off row by row, a story gets a
+   hand-drawn sketch. Seven ready templates in `templates/remotion/`, filled with your words and timings.
+7. **Makes the cover:** a frame of you smiling, your logo and the title.
+8. **Exports** a 1080x1920 video ready to post on Reels, Shorts or TikTok.
 
 It can also **learn from reels you like.** Give it 3 to 5 links and it studies how they're edited
 (pacing, cuts, where the text sits, what's shown on screen) and keeps the lessons for your edits,
@@ -44,6 +48,9 @@ B-roll, export (it lands next to the reel), and the skill learns from what you c
   - Windows: `winget install Gyan.FFmpeg`
   - Mac: `brew install ffmpeg`
 - **Microsoft Edge or Google Chrome.** The graphics are drawn in the browser.
+- **For the animations: Node.js and a [Remotion](https://www.remotion.dev) project** with `remotion`, `@remotion/bundler`,
+  `@remotion/renderer` and `lucide-react` installed. Point at it in `local/brand.json`:
+  `"remotion": {"dir": "C:/path/to/project", "subdir": "src/reel-edit-anim"}`. Without it, everything else still works.
 
 The transcription runs on your own computer, so you don't need an extra AI subscription for it.
 
@@ -118,8 +125,19 @@ If you copied the folder, copy the updated files over again, keeping your `local
 `deltas.md`, `history/` and any sound files. Your own files are never in the repo, so a pull never
 overwrites them.
 
+## How the skill is laid out
+
+| Path | What's in it |
+|---|---|
+| `SKILL.md` | The procedure, step by step, and which file to open at each step |
+| `reference/` | One file per topic: cutting, captions, styles, animation, layouts, cover, variations, Open Recorder, learning from reels |
+| `templates/remotion/` | The animation templates (Steps, ProblemSolution, Cards, Flow, Merge, Checklist, Sketch) |
+| `scripts/` | The tools: assemble, transcribe, render, build, check, animate, cover, Open Recorder hand-off |
+| `examples/` | Real edit.py files to copy the structure of |
+| `local/` | Yours, never committed: your brand, workflow, learned style, logos, sounds |
+
 The editing lessons and their adoption choices are documented in
-[`references/natural-editing.md`](references/natural-editing.md).
+[`reference/natural-editing.md`](reference/natural-editing.md).
 
 ---
 
@@ -211,7 +229,7 @@ corrections always win over anything it learned this way.
 - **Check the words it flags.** The speech model is good but not perfect, especially on accents and
   mixed languages.
 - **Rendering takes a few minutes per reel.** Faster on a good computer.
-- **It needs internet to render**, because the fonts load from Google Fonts.
+- **It needs internet the first time it renders**: fonts, icons and logos are downloaded once, then kept in `~/.cache/reel-edit/`.
 - **Built and tested on Windows.** It should work on Mac too, and `doctor.py` tells you if anything is
   missing.
 

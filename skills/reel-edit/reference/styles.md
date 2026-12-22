@@ -59,7 +59,8 @@ Is the job to get a DM today?              -> OFFER
 | A punchline or emphasis | Optional purposeful punch-in | none | `PUNCH` |
 | The CTA | A white pill: Follow / Send / Comment KEYWORD | overlay | `follow_card`, `send_card`, `keyword_card` |
 | A pill or card arriving, the face shrinking | A soft pop, a soft whoosh (automatic) | sound | `AUTO_SFX`, `SFX` |
+| An announced list, a problem and its fix, a cost, a mess of tools, an order of work, a chain, a story | An animation template, on its words | overlay / full | see [animation.md](animation.md) |
 
 **Purpose check before rendering:** identify what each visual or effect explains, demonstrates,
 or adds to the delivery. Remove decorative filler; no timer-based quota. Check real evidence,
-face clearance, readable captions and voice clarity. See the [15-rule audit](references/natural-editing.md).
+face clearance, readable captions and voice clarity. See the [15-rule audit](natural-editing.md).

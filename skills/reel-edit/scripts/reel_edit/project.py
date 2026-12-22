@@ -126,7 +126,7 @@ def card_style(layout):
         # the head high in the bottom part, so the face sits clear of the platform's bottom bar and captions go under it
         return {"box": (0, K.HARD_Y, K.W, K.H - K.HARD_Y), "radius": 0, "shadow": False, "cap": "low", "head": .28}
     if layout == "corner":
-        return {"box": K.CORNER_BOX, "radius": 36, "shadow": True, "cap": "low"}
+        return {"box": K.CORNER_BOX, "radius": 36, "shadow": True, "cap": "line"}   # captions stay on his line
     return {"box": K.FACE_BOX, "radius": K.FACE_RADIUS, "shadow": True, "cap": "in"}   # light, blur
 
 

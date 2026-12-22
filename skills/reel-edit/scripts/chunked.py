@@ -44,7 +44,9 @@ for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
     # cut by frame, not by input seek: -ss before -i started each piece one frame late and one frame short,
     # so every chunk lost frames and the joined reel ended early (3 Dec 2026)
     fa, fb = round(a * 30), round(b * 30)
-    last_piece = i == len(bounds) - 2
+    # the last piece runs to the video's end only when the build does: a YouTube copy ends at YOUTUBE_END,
+    # and an untrimmed last piece kept the keyword ask in it (11 Dec 2026)
+    last_piece = i == len(bounds) - 2 and b >= dur - 0.01
     vtrim = f"trim=start_frame={fa}" + ("" if last_piece else f":end_frame={fb}")
     atrim = f"atrim=start={fa / 30:.6f}" + ("" if last_piece else f":end={fb / 30:.6f}")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", m.VIDEO, "-filter_complex",

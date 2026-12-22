@@ -424,3 +424,122 @@ def register(work, folder, output, aliases=()):
                       "reel": str(output), "prepared": time.strftime("%Y-%m-%d %H:%M")}
     reg[str(work)].setdefault("learned_export", None)
     write(REGISTRY, reg)
+
+
+# ---- laying our clips onto the user's project -------------------------------------------------------------
+
+def zoom_own_clip(lanes, start, end, zoom, pan_x=0.5, pan_y=0.35):
+    """A zoom on the user's own footage: cut their clip at `start` and `end` and zoom the piece between, so the
+    picture and the voice stay one clip they can move. Never a zoomed copy on another lane (a copy doubles the
+    footage on the timeline and drifts from their cut when they change it). The zoom makes the clip's box
+    bigger around (pan_x, pan_y), it never crops inside the clip, so the user can make it a bit smaller by hand. `lanes` are Open Recorder lanes
+    (open_recorder.core.model.Lane); every video clip that covers part of [start, end) is cut. Returns the
+    zoomed pieces."""
+    import copy as _copy
+    from open_recorder.core.model import new_id
+    zoomed = []
+    for lane in lanes:
+        out = []
+        for c in sorted(lane.clips, key=lambda c: c.start):
+            dur = c.src_out - c.src_in
+            a, b = max(start, c.start), min(end, c.start + dur)
+            if not c.video or b - a <= 0.01:
+                out.append(c)
+                continue
+            for s0, s1, z in ((c.start, a, False), (a, b, True), (b, c.start + dur, False)):
+                if s1 - s0 <= 0.005:
+                    continue
+                p = _copy.deepcopy(c)
+                p.id = c.id if s0 == c.start else new_id("clip")
+                p.start = round(s0, 6)
+                p.src_in = round(c.src_in + s0 - c.start, 6)
+                p.src_out = round(c.src_in + s1 - c.start, 6)
+                if z:   # scale the clip's box up around (pan_x, pan_y), no crop: the user can drag it smaller
+                    t = p.transform
+                    t.x, t.y = t.x + t.w * pan_x * (1 - zoom), t.y + t.h * pan_y * (1 - zoom)
+                    t.w, t.h = t.w * zoom, t.h * zoom
+                    zoomed.append(p)
+                out.append(p)
+        lane.clips = out
+    return zoomed
+
+
+FACE_BOX_TOP = (560, 372, 320, 416)   # x, y, w, h on 1440x2560: the speaker over a full-frame animation
+
+
+def animation_clips(placement, user_clips, add_media, face_box=FACE_BOX_TOP, face_style=None):
+    """Clips for the animations animate.py rendered (its placement.json, a list or a path).
+
+    Returns (overlays, fulls, faces): an "overlay" is a full-frame transparent clip that goes above the user's own
+    clip; a "full" is a full-frame shot, and over it the user's own footage for the same span is cut into a
+    rounded face box at the top (picture only, the sound stays on their clip). `add_media(path)` adds a file to
+    the project and returns its media key. Put them in pack_lanes as visuals, top first: [overlays, faces, fulls]."""
+    from open_recorder.core import model as core
+    from open_recorder.core.model import new_id
+    if not isinstance(placement, list):
+        placement = json.loads(Path(placement).read_text(encoding="utf-8"))
+    W, H = 1440, 2560
+    x, y, w, h = face_box
+    style = {"fit": "cover", "mask": "square", "radius": 0.12, "zoom": 1.45, "pan_x": 0.5, "pan_y": 0.20, **(face_style or {})}
+    overlays, fulls, faces = [], [], []
+    for p in placement:
+        s0, s1 = float(p["start"]), float(p["end"])
+        clip = core.Clip(id=new_id("clip"), media=add_media(p["file"]), start=round(s0, 4), src_in=0.0, src_out=round(s1 - s0, 4),
+                         audio=False, transform=core.Transform(fit="cover"))
+        (overlays if p["kind"] == "overlay" else fulls).append(clip)
+        if p["kind"] != "overlay":
+            for c in sorted(user_clips, key=lambda c: c.start):
+                if not c.video:
+                    continue
+                a, b = max(s0, c.start), min(s1, c.start + (c.src_out - c.src_in))
+                if b - a > 0.01:
+                    faces.append(core.Clip(id=new_id("clip"), media=c.media, start=round(a, 4), src_in=round(c.src_in + a - c.start, 6),
+                                           src_out=round(c.src_in + b - c.start, 6), audio=False,
+                                           transform=core.Transform(x=x / W, y=y / H, w=w / W, h=h / H, **style)))
+    return overlays, fulls, faces
+
+
+def pack_lanes(groups):
+    """Our clips on as few lanes as possible, the way the user lays a timeline out by hand: one lane for the
+    hooks and pills, one for the captions (subtitles too), as few as needed for the visuals, one for sound.
+
+    groups: [(name, kind, layers)] top to bottom; kind is "text", "video" or "audio"; layers is a list of clip
+    lists, top layer first. A clip goes on the highest lane of its group that is free at its time and below every
+    lane holding a clip it must cover (one from a higher layer, or an earlier one of its own layer, at the same
+    time). A second lane is only made when two clips really overlap. No lane is left empty."""
+    from open_recorder.core.model import Lane, new_id
+    out = []
+    for name, kind, layers in groups:
+        lanes = []   # [(lane, [(start, end)])]
+        for layer in layers:
+            for c in sorted(layer, key=lambda c: c.start):
+                s, e = c.start, c.start + (c.src_out - c.src_in)
+                hit = lambda spans: any(a < e - 1e-4 and s < b - 1e-4 for a, b in spans)
+                below = max([i for i, (_, spans) in enumerate(lanes) if hit(spans)], default=-1)
+                j = next((i for i in range(below + 1, len(lanes)) if not hit(lanes[i][1])), None)
+                if j is None:
+                    lanes.append((Lane(id=new_id("lane"), name="", kind=kind), []))
+                    j = len(lanes) - 1
+                lanes[j][0].clips.append(c)
+                lanes[j][1].append((s, e))
+        for i, (lane, _) in enumerate(lanes):
+            lane.name = name if i == 0 else name.replace(" (AI)", f" {i + 1} (AI)")
+            lane.clips.sort(key=lambda c: c.start)
+            out.append(lane)
+    return out
+
+
+def cut_key(project_json: dict, lane_ids=None):
+    """The user's cut as a comparable list: (media, start, src_in, src_out, audio) per clip, with the pieces a
+    zoom_own_clip() cut made joined back together. Equal before and after = their cut is unchanged."""
+    clips = sorted((c for ln in project_json.get("lanes", []) if lane_ids is None or ln["id"] in lane_ids
+                    for c in ln["clips"]), key=lambda c: (c["media"], c["start"]))
+    out = []
+    for c in clips:
+        k = [c["media"], round(c["start"], 3), round(c["src_in"], 3), round(c["src_out"], 3), c.get("audio", True)]
+        if out and out[-1][0] == k[0] and abs(out[-1][3] - k[2]) < 2e-3 and \
+                abs(out[-1][1] + (out[-1][3] - out[-1][2]) - k[1]) < 2e-3 and out[-1][4] == k[4]:
+            out[-1][3] = k[3]
+        else:
+            out.append(k)
+    return out

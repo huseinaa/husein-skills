@@ -51,7 +51,9 @@ CRF = {"small": 24, "default": 22, "max": 18}[a.quality or p.quality]
 
 # ---- layout + motion (seconds). Text is stationary; footage/graphic motion is retained.
 # cards sit high, in the empty space above the head, so they never cover the eyes
-OVERLAY_Y, CAP_Y, CAP_Y_SPLIT = 260, 1700, 1845
+# CAP_Y is the caption line: 58% down, just under the chin, the same height the whole reel. Only a light
+# screen (face box across it), a hard split or a proof shot under the line (FACE_CARD "cap": "low") moves it.
+OVERLAY_Y, CAP_Y, CAP_Y_SPLIT = 260, 1485, 1845
 OV_IN, OV_OUT, OV_RISE = 0.45, 0.35, 50   # cards: fade + ease-out rise
 FS_IN, FS_OUT = 0.35, 0.35                # full / split from and back to the face
 XF = 0.3                                  # crossfade between back-to-back solid states
